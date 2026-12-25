@@ -1,497 +1,310 @@
-import React, { useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import axios from "axios";
-import { StoreContext } from "../context/StoreContext";
 import { toast } from "react-toastify";
-import { OrderSkeleton, StatsSkeleton, TimelineSkeleton } from "../components/OrderSkeleton";
+import { StoreContext } from "../context/StoreContext";
+import { OrderSkeleton } from "../components/OrderSkeleton";
 import Footer from "../components/Footer";
+import Icon from "../components/Icon";
+import { DELIVERY_FEE } from "../utils/pricing";
 
-const MyOrders = () => {
-  const { url, token } = useContext(StoreContext);
-  const [userOrders, setUserOrders] = useState([]);
+const STEPS = ["Food Processing", "Out for Delivery", "Delivered"];
+const FILTERS = ["All", ...STEPS, "Cancelled"];
+const LIST_SIZE = 6;
+
+const STATUS_COLORS = {
+  "Food Processing": { pill: "bg-amber-100 text-amber-800", text: "text-amber-800" },
+  "Out for Delivery": { pill: "bg-brand-soft text-brand-dark", text: "text-brand-dark" },
+  Delivered: { pill: "bg-green-100 text-green-800", text: "text-green-800" },
+  Cancelled: { pill: "bg-gray-100 text-gray-700", text: "text-gray-700" },
+};
+
+const statusOf = (order) =>
+  FILTERS.find((name) => name.toLowerCase() === order.status?.toLowerCase()) || order.status || STEPS[0];
+const colorsOf = (order) => STATUS_COLORS[statusOf(order)] || STATUS_COLORS.Cancelled;
+const orderNumber = (order) => `#${order._id.slice(-8).toUpperCase()}`;
+const formatDate = (value, options) => (value ? new Date(value).toLocaleString("en-GB", options) : "");
+const DAY = { day: "numeric", month: "short", year: "numeric" };
+const DAY_TIME = { ...DAY, hour: "numeric", minute: "2-digit", hour12: true };
+
+const DishImage = ({ src, className }) => {
+  const [failed, setFailed] = useState(false);
+  return src && !failed ? (
+    <img src={src} alt="" onError={() => setFailed(true)} className={`${className} object-cover shrink-0`} />
+  ) : (
+    <span className={`${className} shrink-0 bg-brand-soft text-brand flex items-center justify-center`}><Icon name="bag" /></span>
+  );
+};
+
+const Message = ({ title, text, children }) => (
+  <div className="bg-[#fff5f5] rounded-[28px] px-6 py-14 flex flex-col items-center gap-3.5 text-center">
+    <span className="w-18 h-18 rounded-full bg-white text-brand flex items-center justify-center">
+      <Icon name="bag" className="w-8 h-8" />
+    </span>
+    <h2 className="text-[26px] font-bold text-gray-800">{title}</h2>
+    <p className="text-[17px] text-gray-600">{text}</p>
+    {children}
+  </div>
+);
+
+const primaryButton =
+  "btn-primary mt-1.5 min-h-[52px] px-7 rounded-full text-white font-semibold flex items-center justify-center cursor-pointer";
+
+const OrderDetails = ({ order, onReorder, reordering }) => {
+  const step = STEPS.indexOf(statusOf(order));
+  const { address = {} } = order;
+  const itemsTotal = order.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+  return (
+    <section aria-label={`Order ${orderNumber(order)}`} className="bg-white rounded-[28px] shadow-card p-5 sm:p-8 lg:p-9 flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-800">Order {orderNumber(order)}</h2>
+          <p className="text-[15px] text-gray-600">{formatDate(order.createdAt, DAY_TIME)}</p>
+        </div>
+        <span className={`px-3.5 py-1.5 rounded-full text-sm font-semibold ${colorsOf(order).pill}`}>{statusOf(order)}</span>
+      </div>
+
+      {step >= 0 && (
+        <ol className="grid grid-cols-3 gap-3 sm:gap-5">
+          {STEPS.map((name, i) => (
+            <li
+              key={name}
+              aria-current={i === step ? "step" : undefined}
+              className={`flex flex-col gap-2.5 text-[13px] sm:text-[15px] ${i === step ? "font-bold" : "font-medium"} ${i <= step ? "text-gray-800" : "text-gray-600"}`}
+            >
+              <span className={`h-1.5 rounded-full ${i <= step ? "bg-brand" : "bg-gray-200"}`} />
+              {name}
+            </li>
+          ))}
+        </ol>
+      )}
+
+      <div className="flex flex-col gap-3">
+        {order.items.map((item, i) => (
+          <div key={item._id || i} className="flex items-center gap-3.5">
+            <DishImage src={item.image} className="w-14 h-14 rounded-[14px]" />
+            <p className="flex-1 min-w-0 font-semibold text-gray-800">
+              {item.name} <span className="font-normal text-gray-600">x{item.quantity}</span>
+            </p>
+            <span className="text-[17px] font-extrabold text-gray-800 tabular-nums">${item.price * item.quantity}</span>
+          </div>
+        ))}
+        <div className="border-t border-gray-200 pt-3 flex flex-col gap-1.5">
+          {order.discount > 0 && (
+            <p className="flex justify-between text-green-700"><span>Discount ({order.promoCode})</span><span>-${order.discount.toFixed(2)}</span></p>
+          )}
+          {Math.abs(itemsTotal + DELIVERY_FEE - (order.discount || 0) - order.amount) < 0.005 && (
+            <p className="flex justify-between text-gray-600"><span>Delivery</span><span>${DELIVERY_FEE}</span></p>
+          )}
+          <p className="flex items-center justify-between font-bold text-gray-800">
+            <span>Total</span>
+            <span className="text-[22px] font-extrabold text-brand tabular-nums">${order.amount}</span>
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-end justify-between gap-5">
+        <div className="text-gray-600 leading-relaxed">
+          <h3 className="text-[17px] font-bold text-gray-800 mb-1">Delivery address</h3>
+          <p>{address.firstName} {address.lastName}</p>
+          <p>{address.street}</p>
+          <p>{[address.city, address.state, address.zipCode].filter(Boolean).join(", ")}</p>
+          <p>{address.phone}</p>
+        </div>
+        <button
+          type="button"
+          disabled={reordering}
+          onClick={() => onReorder(order)}
+          className="btn-primary min-h-[46px] px-5 rounded-full text-white text-[15px] font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-70"
+        >
+          <Icon name="bag" className="w-[17px] h-[17px]" />
+          {reordering ? "Adding" : "Order again"}
+        </button>
+      </div>
+    </section>
+  );
+};
+
+const MyOrders = ({ setIsLogin }) => {
+  const { url, token, data, addToCart } = useContext(StoreContext);
+  const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [activeFilter, setActiveFilter] = useState("All");
-  const [expandedOrder, setExpandedOrder] = useState(null);
-  const ordersPerPage = 5;
+  const [failed, setFailed] = useState(false);
+  const [filter, setFilter] = useState("All");
+  const [selectedId, setSelectedId] = useState(null);
+  const [visible, setVisible] = useState(LIST_SIZE);
+  const [reordering, setReordering] = useState(false);
+  const detailsRef = useRef(null);
 
-  const getUserOrders = async () => {
+  // The saved token reaches the store just after the first render
+  const signedIn = Boolean(token || localStorage.getItem("food_flow_token"));
+
+  const getOrders = useCallback(async () => {
+    setLoading(true);
+    setFailed(false);
     try {
-      setLoading(true);
-      let response = await axios.get(`${url}/api/order/user-orders`, {
-        headers: { token, "ngrok-skip-browser-warning": "true" },
-      });
-      setUserOrders(response.data.orders || []);
+      // The API sends orders in pages, so collect them all
+      const all = [];
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const res = await axios.get(`${url}/api/order/user-orders`, { headers: { token }, params: { page, limit: 50 } });
+        if (!res.data.success) throw new Error(res.data.message);
+        all.push(...res.data.orders);
+        totalPages = res.data.totalPages;
+        page += 1;
+      } while (page <= totalPages);
+      setOrders(all);
     } catch (error) {
       console.log(error);
-      toast.error("Failed to fetch orders.");
+      setFailed(true);
     } finally {
       setLoading(false);
     }
-  };
+  }, [url, token]);
 
   useEffect(() => {
-    if (token) getUserOrders();
-  }, [token]);
+    if (token) getOrders();
+  }, [token, getOrders]);
 
-  // Calculate statistics
-  const getOrderStats = () => {
-    const totalSpent = userOrders.reduce((sum, order) => sum + (order.amount || 0), 0);
-    const processingOrders = userOrders.filter(order => order.status?.toLowerCase().includes('processing')).length;
-    const deliveredOrders = userOrders.filter(order => order.status?.toLowerCase() === 'delivered').length;
-    const cancelledOrders = userOrders.filter(order => order.status?.toLowerCase() === 'cancelled').length;
-    
-    return { totalSpent, processingOrders, deliveredOrders, cancelledOrders };
+  const shown = orders.filter((order) => filter === "All" || statusOf(order) === filter);
+  const selected = shown.find((order) => order._id === selectedId) || shown[0];
+
+  const pickOrder = (id) => {
+    setSelectedId(id);
+    // On small screens the details are below the list
+    if (window.innerWidth < 1024) {
+      setTimeout(() => detailsRef.current?.scrollIntoView({ block: "start" }), 0);
+    }
   };
 
-  // Filter orders
-  const getFilteredOrders = () => {
-    if (activeFilter === "All") return userOrders;
-    return userOrders.filter(order => {
-      const status = order.status?.toLowerCase() || '';
-      switch (activeFilter) {
-        case "Food Processing": return status.includes('processing');
-        case "Out for Delivery": return status.includes('delivery');
-        case "Delivered": return status === 'delivered';
-        case "Cancelled": return status === 'cancelled';
-        default: return true;
-      }
-    });
+  const reorder = async (order) => {
+    const available = order.items.filter((item) => data.some((food) => food._id === item._id));
+    if (!available.length) { toast.info("These dishes are no longer on the menu"); return; }
+    setReordering(true);
+    // The API adds one at a time, so wait for each call to keep the count right
+    for (const item of available) {
+      for (let i = 0; i < item.quantity; i++) await addToCart(item._id);
+    }
+    setReordering(false);
+    toast.success(
+      available.length === order.items.length
+        ? "Order added to your basket"
+        : "Added to your basket. Some dishes are no longer on the menu."
+    );
   };
 
-  // Pagination
-  const filteredOrders = getFilteredOrders();
-  const indexOfLastOrder = currentPage * ordersPerPage;
-  const indexOfFirstOrder = indexOfLastOrder - ordersPerPage;
-  const currentOrders = filteredOrders.slice(indexOfFirstOrder, indexOfLastOrder);
-  const totalPages = Math.ceil(filteredOrders.length / ordersPerPage);
-
-  const stats = getOrderStats();
-  const filters = ["All", "Food Processing", "Out for Delivery", "Delivered", "Cancelled"];
-
-  return (
-    <div className="min-h-screen bg-gray-50 pt-24 pb-16">
-      <div className="container mx-auto px-4 max-w-6xl">
-        
-        {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 bg-gradient-to-br from-[#ff6b6b] to-[#ee5a6f] rounded-2xl flex items-center justify-center">
-              <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-              </svg>
-            </div>
-            <div>
-              <h1 className="text-3xl font-black text-gray-800">My Orders</h1>
-              <p className="text-gray-500">Track your order history and current deliveries</p>
-            </div>
-          </div>
-
-          {/* Statistics Cards */}
-          {loading ? (
-            <StatsSkeleton />
-          ) : userOrders.length > 0 ? (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-              <div className="bg-gradient-to-br from-red-400 to-red-500 rounded-2xl p-6 text-white">
-                <div className="text-2xl font-bold">${stats.totalSpent}</div>
-                <div className="text-red-100 text-sm">Total Spent</div>
-              </div>
-              <div className="bg-gradient-to-br from-purple-400 to-purple-500 rounded-2xl p-6 text-white">
-                <div className="text-2xl font-bold">{stats.processingOrders}</div>
-                <div className="text-purple-100 text-sm">Processing</div>
-              </div>
-              <div className="bg-gradient-to-br from-green-400 to-green-500 rounded-2xl p-6 text-white">
-                <div className="text-2xl font-bold">{stats.deliveredOrders}</div>
-                <div className="text-green-100 text-sm">Delivered</div>
-              </div>
-              <div className="bg-gradient-to-br from-orange-400 to-orange-500 rounded-2xl p-6 text-white">
-                <div className="text-2xl font-bold">{stats.cancelledOrders}</div>
-                <div className="text-orange-100 text-sm">Cancelled</div>
-              </div>
-            </div>
-          ) : null}
-
-          {/* Order Timeline */}
-          {loading ? (
-            <TimelineSkeleton />
-          ) : userOrders.length > 0 ? (
-            <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
-              <div className="flex items-center gap-4 mb-4">
-                <div className="w-8 h-8 bg-[#ff6b6b] rounded-full flex items-center justify-center">
-                  <span className="text-white text-sm font-bold">👨‍🍳</span>
-                </div>
-                <span className="font-semibold text-gray-800">
-                  {userOrders[0]?.items?.[0]?.name || 'Butterscotch Cake'}
-                </span>
-              </div>
-              
-              <div className="flex items-center gap-8 text-sm">
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 bg-[#ff6b6b] rounded-full"></div>
-                  <span className="text-[#ff6b6b] font-semibold">Food Processing</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 bg-gray-300 rounded-full"></div>
-                  <span className="text-gray-400">Out for Delivery</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 bg-gray-300 rounded-full"></div>
-                  <span className="text-gray-400">Delivered</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 bg-gray-300 rounded-full"></div>
-                  <span className="text-gray-400">Cancelled</span>
-                </div>
-              </div>
-            </div>
-          ) : null}
-
-          {/* Filter Tabs */}
-          {!loading && userOrders.length > 0 && (
-            <div className="flex items-center gap-4 mb-6">
-              {filters.map((filter) => (
-                <button
-                  key={filter}
-                  onClick={() => {
-                    setActiveFilter(filter);
-                    setCurrentPage(1);
-                  }}
-                  className={`px-4 py-2 rounded-full text-sm font-semibold transition-all duration-300 ${
-                    activeFilter === filter
-                      ? 'bg-[#ff6b6b] text-white shadow-lg'
-                      : 'bg-white text-gray-600 hover:bg-gray-100'
-                  }`}
-                >
-                  {filter}
-                </button>
-              ))}
+  const renderContent = () => {
+    if (!signedIn) {
+      return (
+        <Message title="Sign in to see your orders" text="Your orders and their progress will show here.">
+          <button type="button" onClick={() => setIsLogin(true)} className={primaryButton}>Sign in</button>
+        </Message>
+      );
+    }
+    if (loading) {
+      return <div className="flex flex-col gap-4" aria-label="Loading orders">{[0, 1, 2].map((i) => <OrderSkeleton key={i} />)}</div>;
+    }
+    if (failed) {
+      return (
+        <Message title="We could not load your orders" text="Check your connection, then try again. If it keeps happening, sign out and sign in again.">
+          <button type="button" onClick={getOrders} className={primaryButton}>Try again</button>
+        </Message>
+      );
+    }
+    if (!orders.length) {
+      return (
+        <Message title="No orders yet" text="When you place an order, you can follow it here.">
+          <Link to="/search" className={primaryButton}>See the menu</Link>
+        </Message>
+      );
+    }
+    return (
+      <>
+        <div className="flex flex-wrap items-center gap-2.5 mb-7">
+          <div role="group" aria-label="Order status" className="flex flex-wrap gap-2.5">
+            {FILTERS.map((name) => (
               <button
-                onClick={() => {
-                  getUserOrders();
-                  toast.info("Orders refreshed!");
-                }}
-                className="ml-auto flex items-center gap-2 px-4 py-2 bg-white text-gray-600 rounded-full hover:bg-gray-100 transition-all duration-300"
+                key={name}
+                type="button"
+                aria-pressed={filter === name}
+                onClick={() => { setFilter(name); setVisible(LIST_SIZE); }}
+                className={`min-h-[46px] px-5 rounded-full border text-[15px] font-semibold cursor-pointer transition-colors duration-100 ${
+                  filter === name ? "bg-brand border-brand text-white" : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+                }`}
               >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-                Refresh
+                {name}
               </button>
-            </div>
-          )}
-        </div>
-
-        {loading ? (
-          <div className="space-y-4">
-            {[...Array(5)].map((_, i) => (
-              <OrderSkeleton key={i} />
             ))}
           </div>
-        ) : filteredOrders.length === 0 ? (
-          <div className="bg-white rounded-3xl shadow-lg p-12 text-center">
-            <div className="w-24 h-24 mx-auto mb-6 bg-gray-100 rounded-full flex items-center justify-center">
-              <svg className="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-              </svg>
-            </div>
-            <h3 className="text-xl font-bold text-gray-800 mb-2">
-              {activeFilter === "All" ? "No Orders Yet" : `No ${activeFilter} Orders`}
-            </h3>
-            <p className="text-gray-500 mb-6">
-              {activeFilter === "All" 
-                ? "You haven't placed any orders yet. Start shopping and your orders will appear here!"
-                : `You don't have any ${activeFilter.toLowerCase()} orders.`
-              }
-            </p>
-            {activeFilter === "All" && (
-              <button 
-                onClick={() => window.location.href = '/'}
-                className="bg-gradient-to-r from-[#ff6b6b] to-[#ee5a6f] text-white font-bold py-3 px-8 rounded-xl hover:shadow-lg hover:scale-[1.02] transition-all duration-300"
-              >
-                Start Shopping
-              </button>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={getOrders}
+            className="sm:ml-auto min-h-[46px] px-4 rounded-full text-[15px] font-semibold text-gray-700 hover:bg-gray-100 flex items-center gap-2 cursor-pointer transition-colors duration-100"
+          >
+            <Icon name="refresh" className="w-[18px] h-[18px]" /> Refresh
+          </button>
+        </div>
+
+        {!selected ? (
+          <Message title="No orders here" text={`You have no orders with the status "${filter}".`}>
+            <button type="button" onClick={() => setFilter("All")} className={primaryButton}>Show all orders</button>
+          </Message>
         ) : (
-          <>
-            {/* Orders List */}
-            <div className="space-y-4">
-              {currentOrders.map((order, index) => (
-                <div key={index} className="bg-white rounded-2xl shadow-lg overflow-hidden">
-                  {/* Order Header */}
-                  <div className="p-6">
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 bg-[#ff6b6b] rounded-2xl flex items-center justify-center">
-                          <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-                          </svg>
-                        </div>
-                        <div>
-                          <h3 className="font-bold text-gray-800 text-lg">Order #{order._id?.slice(-8).toUpperCase()}</h3>
-                          <p className="text-sm text-gray-500">{new Date(order.date).toLocaleDateString()} • {new Date(order.date).toLocaleTimeString()}</p>
-                        </div>
-                      </div>
-                      
-                      <div className="flex items-center gap-4">
-                        <div className="bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full text-sm font-semibold">
-                          {order.status || 'Processing'}
-                        </div>
-                        <div className="text-right">
-                          <div className="text-2xl font-bold text-[#ff6b6b]">${order.amount}.00</div>
-                          <div className="text-sm text-green-600 font-semibold">Paid</div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Order Items Summary */}
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="flex -space-x-2">
-                        {order.items?.slice(0, 3).map((item, idx) => (
-                          <div key={idx} className="w-8 h-8 rounded-full border-2 border-white overflow-hidden">
-                            <img 
-                              src={item.image || `/food_${(idx % 32) + 1}.png`} 
-                              alt={item.name}
-                              className="w-full h-full object-cover"
-                              onError={(e) => {
-                                e.target.src = `/food_${(idx % 32) + 1}.png`;
-                              }}
-                            />
-                          </div>
-                        ))}
-                        {order.items?.length > 3 && (
-                          <div className="w-8 h-8 bg-gray-300 rounded-full border-2 border-white flex items-center justify-center">
-                            <span className="text-xs font-bold">+{order.items.length - 3}</span>
-                          </div>
-                        )}
-                      </div>
-                      <span className="text-sm text-gray-600">
-                        {order.items?.map(item => `${item.name} x${item.quantity}`).join(', ')}
-                      </span>
-                    </div>
-
-                    {/* Action Buttons */}
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={() => setExpandedOrder(expandedOrder === index ? null : index)}
-                        className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium rounded-lg transition-all duration-300"
-                      >
-                        <svg className={`w-4 h-4 transition-transform ${expandedOrder === index ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                        </svg>
-                        {expandedOrder === index ? 'Hide' : 'Details'}
-                      </button>
-                      <button
-                        onClick={() => toast.success("Reorder functionality coming soon!")}
-                        className="flex items-center gap-2 px-4 py-2 bg-[#ff6b6b] hover:bg-[#ee5a6f] text-white text-sm font-medium rounded-lg transition-all duration-300"
-                      >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                        </svg>
-                        Reorder
-                      </button>
-                      <button
-                        onClick={() => toast.success("Order tracking details sent!")}
-                        className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 text-sm font-medium rounded-lg transition-all duration-300"
-                      >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                        </svg>
-                        Track Order
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Expanded Details */}
-                  {expandedOrder === index && (
-                    <div className="border-t border-gray-100 p-6 bg-gray-50">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        {/* Delivery Address */}
-                        <div>
-                          <h4 className="font-bold text-gray-800 mb-3 flex items-center gap-2">
-                            <svg className="w-5 h-5 text-[#ff6b6b]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                            </svg>
-                            Delivery Address
-                          </h4>
-                          <div className="text-sm text-gray-600 space-y-1">
-                            <p className="font-semibold">{order.address?.firstName} {order.address?.lastName}</p>
-                            <p>{order.address?.street}</p>
-                            <p>{order.address?.city}, {order.address?.state} {order.address?.zipCode}</p>
-                            <p>{order.address?.country}</p>
-                            <p className="flex items-center gap-1 text-[#ff6b6b]">
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.948V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                              </svg>
-                              {order.address?.phone}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Order Items */}
-                        <div>
-                          <h4 className="font-bold text-gray-800 mb-3 flex items-center gap-2">
-                            <svg className="w-5 h-5 text-[#ff6b6b]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-                            </svg>
-                            Order Items
-                          </h4>
-                          <div className="space-y-3">
-                            {order.items?.map((item, itemIdx) => (
-                              <div key={itemIdx} className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                  <div className="w-10 h-10 rounded-lg overflow-hidden">
-                                    <img 
-                                      src={item.image || `/food_${(itemIdx % 32) + 1}.png`} 
-                                      alt={item.name}
-                                      className="w-full h-full object-cover"
-                                      onError={(e) => {
-                                        e.target.src = `/food_${(itemIdx % 32) + 1}.png`;
-                                      }}
-                                    />
-                                  </div>
-                                  <div>
-                                    <p className="font-semibold text-gray-800">{item.name}</p>
-                                    <p className="text-xs text-gray-500">×{item.quantity}</p>
-                                  </div>
-                                </div>
-                                <span className="font-bold text-gray-800">${(item.price * item.quantity).toFixed(2)}</span>
-                              </div>
-                            ))}
-                            <div className="border-t border-gray-200 pt-3 mt-3">
-                              <div className="flex justify-between items-center">
-                                <span className="font-bold text-gray-800">Total</span>
-                                <span className="font-bold text-[#ff6b6b] text-lg">${order.amount}.00</span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Order Timeline */}
-                      <div className="mt-8">
-                        <h4 className="font-bold text-gray-800 mb-4">Order Timeline</h4>
-                        <div className="flex items-center justify-between">
-                          <div className="flex flex-col items-center">
-                            <div className="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center mb-2">
-                              <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                              </svg>
-                            </div>
-                            <span className="text-xs text-green-600 font-semibold">Order Placed</span>
-                          </div>
-                          <div className="flex-1 h-0.5 bg-green-400 mx-2"></div>
-                          <div className="flex flex-col items-center">
-                            <div className="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center mb-2">
-                              <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                              </svg>
-                            </div>
-                            <span className="text-xs text-green-600 font-semibold">Processing</span>
-                          </div>
-                          <div className="flex-1 h-0.5 bg-gray-300 mx-2"></div>
-                          <div className="flex flex-col items-center">
-                            <div className="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center mb-2">
-                              <span className="text-white text-xs font-bold">3</span>
-                            </div>
-                            <span className="text-xs text-gray-400">Out for Delivery</span>
-                          </div>
-                          <div className="flex-1 h-0.5 bg-gray-300 mx-2"></div>
-                          <div className="flex flex-col items-center">
-                            <div className="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center mb-2">
-                              <span className="text-white text-xs font-bold">4</span>
-                            </div>
-                            <span className="text-xs text-gray-400">Delivered</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
+          <div className="grid lg:grid-cols-[minmax(300px,1fr)_1.6fr] gap-7 items-start">
+            <div className="flex flex-col gap-3">
+              {shown.slice(0, visible).map((order) => {
+                const isSelected = order._id === selected._id;
+                return (
+                  <button
+                    key={order._id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => pickOrder(order._id)}
+                    className={`p-3.5 rounded-[22px] border-2 shadow-[0_4px_14px_rgba(17,24,39,.07)] flex items-center gap-3.5 text-left cursor-pointer transition-colors duration-100 ${
+                      isSelected ? "border-brand bg-[#fff5f5]" : "border-transparent bg-white hover:bg-gray-50"
+                    }`}
+                  >
+                    <DishImage src={order.items[0]?.image} className="w-16 h-16 rounded-[14px]" />
+                    <span className="flex-1 min-w-0 flex flex-col">
+                      <span className="font-bold text-gray-800">{orderNumber(order)}</span>
+                      <span className="text-[15px] text-gray-600">{formatDate(order.createdAt, DAY)}</span>
+                      <span className={`text-sm font-semibold ${colorsOf(order).text}`}>{statusOf(order)}</span>
+                    </span>
+                    <span className="text-[19px] font-extrabold text-brand tabular-nums">${order.amount}</span>
+                  </button>
+                );
+              })}
+              {shown.length > visible && (
+                <button
+                  type="button"
+                  onClick={() => setVisible(visible + LIST_SIZE)}
+                  className="min-h-[50px] rounded-full border-2 border-brand text-brand hover:bg-brand-soft font-semibold cursor-pointer transition-colors duration-100"
+                >
+                  Show {Math.min(shown.length - visible, LIST_SIZE)} more
+                </button>
+              )}
             </div>
-
-            {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="flex justify-center mt-8">
-                <div className="flex items-center gap-1">
-                  {/* Previous button */}
-                  <button
-                    onClick={() => currentPage > 1 && setCurrentPage(currentPage - 1)}
-                    disabled={currentPage === 1}
-                    className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold transition-all duration-300 ${
-                      currentPage === 1
-                        ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                        : 'bg-white text-gray-600 hover:bg-gray-100'
-                    }`}
-                  >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                    </svg>
-                  </button>
-
-                  {/* Page numbers */}
-                  {[...Array(Math.min(5, totalPages))].map((_, i) => {
-                    let pageNum;
-                    if (totalPages <= 5) {
-                      pageNum = i + 1;
-                    } else if (currentPage <= 3) {
-                      pageNum = i + 1;
-                    } else if (currentPage >= totalPages - 2) {
-                      pageNum = totalPages - 4 + i;
-                    } else {
-                      pageNum = currentPage - 2 + i;
-                    }
-
-                    return (
-                      <button
-                        key={pageNum}
-                        onClick={() => setCurrentPage(pageNum)}
-                        className={`w-10 h-10 rounded-full font-semibold transition-all duration-300 ${
-                          currentPage === pageNum
-                            ? 'bg-[#ff6b6b] text-white shadow-lg'
-                            : 'bg-white text-gray-600 hover:bg-gray-100'
-                        }`}
-                      >
-                        {pageNum}
-                      </button>
-                    );
-                  })}
-
-                  {/* Show dots if there are more pages */}
-                  {totalPages > 5 && currentPage < totalPages - 2 && (
-                    <>
-                      <span className="px-2 text-gray-400">...</span>
-                      <button
-                        onClick={() => setCurrentPage(totalPages)}
-                        className="w-10 h-10 rounded-full bg-white text-gray-600 hover:bg-gray-100 font-semibold transition-all duration-300"
-                      >
-                        {totalPages}
-                      </button>
-                    </>
-                  )}
-
-                  {/* Next button */}
-                  <button
-                    onClick={() => currentPage < totalPages && setCurrentPage(currentPage + 1)}
-                    disabled={currentPage === totalPages}
-                    className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold transition-all duration-300 ${
-                      currentPage === totalPages
-                        ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                        : 'bg-white text-gray-600 hover:bg-gray-100'
-                    }`}
-                  >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            )}
-          </>
+            <div ref={detailsRef} className="lg:sticky lg:top-24 scroll-mt-4">
+              <OrderDetails key={selected._id} order={selected} onReorder={reorder} reordering={reordering} />
+            </div>
+          </div>
         )}
-      </div>
+      </>
+    );
+  };
+
+  return (
+    <>
+      <main className="page-x min-h-[70vh] pt-28 pb-20">
+        <h1 className="text-[40px] lg:text-[52px] font-bold leading-[1.12] tracking-[-0.02em] text-gray-800 mb-7">
+          My <span className="gradient-text">orders</span>
+        </h1>
+        {renderContent()}
+      </main>
       <Footer />
-    </div>
+    </>
   );
 };
 

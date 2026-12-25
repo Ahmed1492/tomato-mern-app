@@ -1,64 +1,104 @@
+import mongoose from "mongoose";
+import Stripe from "stripe";
 import Order from "../../db/models/order.model.js";
 import User from "../../db/models/user.model.js";
+import Food from "../../db/models/food.model.js";
+import { DELIVERY_CENTS, priceOrder, toCents } from "../utils/pricing.js";
 import "dotenv/config";
 
+const AWAITING_PAYMENT = 'Awaiting Payment';
+
 // ── helpers ──────────────────────────────────────────────────────
-function getStripe() {
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key || key.startsWith('sk_test_your')) return null;
-  const Stripe = ( import('stripe')).default;
-  return new Stripe(key);
-}
+const getStripe = () => new Stripe(process.env.STRIPE_SECRET_KEY);
+
+// Only the dish ids and quantities come from the browser. Names and prices come from the database.
+const loadItems = async (items) => {
+  const quantities = new Map();
+  for (const item of items) {
+    const id = String(item?._id);
+    const quantity = item?.quantity;
+    if (!mongoose.isValidObjectId(id) || !Number.isSafeInteger(quantity) || quantity < 1) {
+      throw new Error('Your cart has an item we could not read');
+    }
+    quantities.set(id, (quantities.get(id) || 0) + quantity);
+  }
+  const foods = await Food.find({ _id: { $in: [...quantities.keys()] } }).lean();
+  if (foods.length !== quantities.size) throw new Error('A dish in your cart is no longer on the menu');
+  return foods.map((food) => ({ ...food, _id: String(food._id), quantity: quantities.get(String(food._id)) }));
+};
+
+const createCheckout = async (order, price) => {
+  const stripe = getStripe();
+  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+  const line = (name, unit_amount, quantity) => ({
+    price_data: { currency: 'usd', product_data: { name }, unit_amount },
+    quantity,
+  });
+
+  let discounts;
+  if (price.discount > 0) {
+    const coupon = await stripe.coupons.create({
+      name: price.code, amount_off: price.discount, currency: 'usd', duration: 'once', max_redemptions: 1,
+    });
+    discounts = [{ coupon: coupon.id }];
+  }
+
+  return stripe.checkout.sessions.create({
+    line_items: [
+      ...order.items.map((item) => line(item.name, toCents(item.price), item.quantity)),
+      line('Delivery Charges', DELIVERY_CENTS, 1),
+    ],
+    ...(discounts && { discounts }),
+    mode: 'payment',
+    metadata: { orderId: String(order._id) },
+    success_url: `${frontendUrl}/verify?success=true&orderId=${order._id}`,
+    cancel_url: `${frontendUrl}/verify?success=false&orderId=${order._id}`,
+  });
+};
 
 // ── Place order (COD default, Stripe optional) ───────────────────
 export const placeOrder = async (req, res) => {
   try {
-    const { items, amount, address, paymentMethod = 'cod' } = req.body;
+    const { items, amount, address, promoCode, paymentMethod = 'cod' } = req.body;
     const userId = req.userId;
 
-    if (!items?.length) return res.json({ success: false, message: 'Cart is empty' });
+    if (!Array.isArray(items) || !items.length) return res.json({ success: false, message: 'Cart is empty' });
+    if (!['cod', 'stripe'].includes(paymentMethod)) return res.json({ success: false, message: 'Unknown payment method' });
 
-    const newOrder = new Order({
-      userId, items, amount, address,
-      payment: paymentMethod === 'cod',
-      status: 'Food Processing',
-    });
-    await newOrder.save();
-    await User.findByIdAndUpdate(userId, { cartData: {} });
+    const orderItems = await loadItems(items);
+    const price = priceOrder(orderItems, promoCode);
 
-    // Try Stripe if requested
-    if (paymentMethod === 'stripe') {
-      try {
-        const { default: Stripe } = await import('stripe');
-        const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-
-        const line_items = items.map(item => ({
-          price_data: {
-            currency: 'usd',
-            product_data: { name: item.name },
-            unit_amount: Math.round(item.price * 100),
-          },
-          quantity: item.quantity,
-        }));
-        line_items.push({
-          price_data: { currency: 'usd', product_data: { name: 'Delivery Charges' }, unit_amount: 200 },
-          quantity: 1,
-        });
-
-        const session = await stripe.checkout.sessions.create({
-          line_items,
-          mode: 'payment',
-          success_url: `${frontendUrl}/verify?success=true&orderId=${newOrder._id}`,
-          cancel_url: `${frontendUrl}/verify?success=false&orderId=${newOrder._id}`,
-        });
-        return res.json({ success: true, session_url: session.url, orderId: newOrder._id });
-      } catch (stripeErr) {
-        console.error('Stripe error:', stripeErr.message);
-      }
+    // Never charge a total the customer has not seen
+    if (toCents(amount) !== price.total) {
+      return res.json({ success: false, message: 'Prices have changed. Refresh the page to see the new total.' });
     }
 
-    // COD — redirect to verify directly
+    const online = paymentMethod === 'stripe';
+    const newOrder = new Order({
+      userId, items: orderItems, address, paymentMethod,
+      amount: price.total / 100,
+      discount: price.discount / 100,
+      promoCode: price.code,
+      payment: false,
+      status: online ? AWAITING_PAYMENT : 'Food Processing',
+    });
+
+    if (online) {
+      // The order is saved only once Stripe accepts it. The cart is cleared after payment, in verifyOder.
+      let session;
+      try {
+        session = await createCheckout(newOrder, price);
+      } catch (stripeErr) {
+        console.error('Stripe error:', stripeErr.message);
+        return res.json({ success: false, message: 'Online payment is not available right now. Try again or choose cash on delivery.' });
+      }
+      newOrder.stripeSessionId = session.id;
+      await newOrder.save();
+      return res.json({ success: true, session_url: session.url, orderId: newOrder._id });
+    }
+
+    await newOrder.save();
+    await User.findByIdAndUpdate(userId, { cartData: {} });
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     return res.json({
       success: true,
@@ -76,13 +116,33 @@ export const placeOrder = async (req, res) => {
 export const verifyOder = async (req, res) => {
   try {
     const { orderId, success } = req.body;
-    if (success === "true") {
-      await Order.findByIdAndUpdate(orderId, { payment: true });
-      return res.json({ success: true, message: "Paid" });
-    } else {
-      await Order.findByIdAndDelete(orderId);
-      return res.json({ success: false, message: 'Not Paid' });
+    const order = await Order.findOne({ _id: String(orderId), userId: req.userId });
+    if (!order) return res.json({ success: false, message: 'Order not found' });
+
+    if (order.payment) return res.json({ success: true, message: 'Paid' });
+    if (order.paymentMethod === 'cod') return res.json({ success: true, message: 'Order placed' });
+    if (!order.stripeSessionId) return res.json({ success: false, message: 'Not Paid' });
+
+    // Stripe decides whether the order is paid, not the address the customer came back to
+    const stripe = getStripe();
+    const session = await stripe.checkout.sessions.retrieve(order.stripeSessionId);
+
+    if (session.payment_status === 'paid') {
+      // Only the first check clears the cart, so opening the link again keeps a newer cart
+      const updated = await Order.findOneAndUpdate(
+        { _id: order._id, payment: false },
+        { payment: true, status: 'Food Processing' },
+      );
+      if (updated) await User.findByIdAndUpdate(order.userId, { cartData: {} });
+      return res.json({ success: true, message: 'Paid' });
     }
+
+    if (String(success) === 'false') {
+      // Close the Stripe page first, so a deleted order can never be paid
+      if (session.status === 'open') await stripe.checkout.sessions.expire(session.id);
+      await Order.deleteOne({ _id: order._id, payment: false });
+    }
+    return res.json({ success: false, message: 'Not Paid' });
   } catch (error) {
     return res.json({ success: false, message: error.message });
   }
@@ -165,6 +225,11 @@ export const OrderupdateStatus = async (req, res) => {
     const { orderId, status } = req.body;
     if (!orderId || !status) return res.json({ success: false, message: 'orderId and status required' });
     const order = await Order.findByIdAndUpdate(orderId, { status }, { new: true });
+    // Cash is collected at the door
+    if (order?.paymentMethod === 'cod' && status === 'Delivered' && !order.payment) {
+      order.payment = true;
+      await order.save();
+    }
     return res.json({ success: true, order });
   } catch (error) {
     return res.json({ success: false, message: error.message });

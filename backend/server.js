@@ -20,7 +20,7 @@ app.use('/api/cart', cartRouter);
 app.use('/api/order', orderRouter);
 app.use('/api/favorites', favoritesRouter);
 
-app.get('/', (req, res) => res.send('Food Flow API is running ✅'));
+app.get('/', (req, res) => res.send('Food Flow API is running'));
 
 const startConnections = async () => {
   try {

@@ -5,7 +5,7 @@ import { placeOrder, verifyOder, getUserOrders, getOrders, OrderupdateStatus, ge
 const router = Router();
 
 router.post('/place', authMiddleware, placeOrder);
-router.post('/verify', verifyOder);
+router.post('/verify', authMiddleware, verifyOder);
 router.get('/orders', getOrders);
 router.get('/user-orders', authMiddleware, getUserOrders);
 router.get('/history', authMiddleware, getOrderHistory);

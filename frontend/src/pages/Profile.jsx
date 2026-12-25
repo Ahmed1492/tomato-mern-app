@@ -1,4 +1,5 @@
 import { useContext, useState, useRef, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { StoreContext } from "../context/StoreContext";
 import { toast } from "react-toastify";
 import axios from "axios";
@@ -12,6 +13,12 @@ export default function Profile() {
   const [loading, setLoading] = useState(false);
   const [image, setImage] = useState(null);
   const [activeTab, setActiveTab] = useState("info");
+  const { key, search } = useLocation();
+
+  // "Saved dishes" in the account menu links to /profile?tab=favorites
+  useEffect(() => {
+    setActiveTab(new URLSearchParams(search).get("tab") === "favorites" ? "favorites" : "info");
+  }, [key, search]);
   const [selectedItem, setSelectedItem] = useState(null);
   const fileInputRef = useRef(null);
 
@@ -116,7 +123,7 @@ export default function Profile() {
                   size="xl"
                   className="ring-4 ring-white/50 shadow-2xl"
                 />
-                <label className="absolute -bottom-1 -right-1 w-8 h-8 bg-white rounded-full flex items-center justify-center cursor-pointer shadow-lg hover:scale-110 transition-transform duration-300">
+                <label className="absolute -bottom-1 -right-1 w-8 h-8 bg-white rounded-full flex items-center justify-center cursor-pointer shadow-lg hover:scale-110 transition-transform duration-100">
                   <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageChange} className="hidden" />
                   <svg className="w-4 h-4 text-[#ff6b6b]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
@@ -147,10 +154,10 @@ export default function Profile() {
               {/* Image save/cancel */}
               {image && (
                 <div className="sm:ml-auto flex gap-2">
-                  <button onClick={updateUserImage} disabled={loading} className="bg-white text-[#ff6b6b] font-bold px-5 py-2 rounded-full text-sm hover:bg-gray-100 transition-all duration-300 disabled:opacity-60">
+                  <button onClick={updateUserImage} disabled={loading} className="bg-white text-[#ff6b6b] font-bold px-5 py-2 rounded-full text-sm hover:bg-gray-100 transition-all duration-100 disabled:opacity-60">
                     {loading ? "Saving..." : "Save Photo"}
                   </button>
-                  <button onClick={() => { setImage(null); if (fileInputRef.current) fileInputRef.current.value = ""; }} className="bg-white/20 text-white font-bold px-5 py-2 rounded-full text-sm hover:bg-white/30 transition-all duration-300">
+                  <button onClick={() => { setImage(null); if (fileInputRef.current) fileInputRef.current.value = ""; }} className="bg-white/20 text-white font-bold px-5 py-2 rounded-full text-sm hover:bg-white/30 transition-all duration-100">
                     Cancel
                   </button>
                 </div>
@@ -164,7 +171,7 @@ export default function Profile() {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm transition-all duration-300 ${
+                className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm transition-all duration-100 ${
                   activeTab === tab.id
                     ? "bg-gradient-to-r from-[#ff6b6b] to-[#ee5a6f] text-white shadow-lg"
                     : "text-gray-500 hover:text-gray-700 hover:bg-gray-50"
@@ -183,7 +190,7 @@ export default function Profile() {
                 <h2 className="text-2xl font-bold text-gray-800">Account Information</h2>
                 <button
                   onClick={() => setIsEditing(!isEditing)}
-                  className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold px-4 py-2 rounded-full transition-all duration-300 text-sm"
+                  className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold px-4 py-2 rounded-full transition-all duration-100 text-sm"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -200,7 +207,7 @@ export default function Profile() {
                       type="text"
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl outline-none focus:border-[#ff6b6b] transition-all duration-300"
+                      className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl outline-none focus:border-[#ff6b6b] transition-all duration-100"
                     />
                   ) : (
                     <div className="px-4 py-3 bg-gray-50 rounded-xl text-gray-800 font-medium">{userData?.name || "—"}</div>
@@ -233,12 +240,12 @@ export default function Profile() {
                   <div className="flex gap-3">
                     <label className="flex-1 cursor-pointer">
                       <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageChange} className="hidden" />
-                      <span className="block w-full px-4 py-3 bg-gray-50 border-2 border-dashed border-gray-300 hover:border-[#ff6b6b] rounded-xl text-center text-sm text-gray-500 hover:text-[#ff6b6b] transition-all duration-300">
+                      <span className="block w-full px-4 py-3 bg-gray-50 border-2 border-dashed border-gray-300 hover:border-[#ff6b6b] rounded-xl text-center text-sm text-gray-500 hover:text-[#ff6b6b] transition-all duration-100">
                         {userData?.image ? "Change Photo" : "Upload Photo"}
                       </span>
                     </label>
                     {userData?.image && (
-                      <button onClick={removeUserImage} disabled={loading} className="px-4 py-3 bg-red-50 hover:bg-red-100 text-red-500 rounded-xl text-sm font-medium transition-all duration-300 disabled:opacity-50">
+                      <button onClick={removeUserImage} disabled={loading} className="px-4 py-3 bg-red-50 hover:bg-red-100 text-red-500 rounded-xl text-sm font-medium transition-all duration-100 disabled:opacity-50">
                         Remove
                       </button>
                     )}
@@ -249,7 +256,7 @@ export default function Profile() {
               {isEditing && (
                 <div className="flex gap-4 mt-8 pt-6 border-t border-gray-100">
                   <button className="btn-primary text-white font-semibold px-8 py-3 rounded-full">Save Changes</button>
-                  <button onClick={() => setIsEditing(false)} className="bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold px-8 py-3 rounded-full transition-all duration-300">Cancel</button>
+                  <button onClick={() => setIsEditing(false)} className="bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold px-8 py-3 rounded-full transition-all duration-100">Cancel</button>
                 </div>
               )}
             </div>
@@ -266,7 +273,7 @@ export default function Profile() {
                     </svg>
                   </div>
                   <h3 className="text-2xl font-bold text-gray-800 mb-3">No favorites yet</h3>
-                  <p className="text-gray-500 mb-8">Tap the ❤️ on any dish to save it here for quick access</p>
+                  <p className="text-gray-500 mb-8">Tap the heart on any dish to save it here for quick access</p>
                   <button onClick={() => window.location.href = "/"} className="btn-primary text-white font-semibold px-8 py-3 rounded-full">
                     Browse Menu
                   </button>
@@ -283,19 +290,19 @@ export default function Profile() {
                     {favoriteItems.map((item, i) => (
                       <div
                         key={item._id}
-                        className="bg-white rounded-3xl shadow-lg overflow-hidden hover:shadow-xl transition-all duration-300 hover:scale-105 cursor-pointer group fadeInUp"
-                        style={{ animationDelay: `${i * 0.07}s` }}
+                        className="bg-white rounded-3xl shadow-lg overflow-hidden hover:shadow-xl transition-all duration-100 hover:scale-105 cursor-pointer group fadeInUp"
+                        style={{ animationDelay: `${i * 0.02}s` }}
                         onClick={() => setSelectedItem(item)}
                       >
                         <div className="relative">
-                          <img src={item.image} alt={item.name} className="w-full h-44 object-cover group-hover:scale-105 transition-transform duration-500" />
+                          <img src={item.image} alt={item.name} className="w-full h-44 object-cover group-hover:scale-105 transition-transform duration-200" />
                           <div className="absolute top-3 left-3">
                             <span className="bg-white/90 backdrop-blur-sm text-gray-800 text-xs font-bold px-3 py-1 rounded-full">{item.category}</span>
                           </div>
                           {/* Remove from favorites */}
                           <button
                             onClick={(e) => { e.stopPropagation(); removeFromFavorites(item._id); toast.success("Removed from favorites"); }}
-                            className="absolute top-3 right-3 w-9 h-9 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center shadow-lg transition-all duration-300 hover:scale-110"
+                            className="absolute top-3 right-3 w-9 h-9 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center shadow-lg transition-all duration-100 hover:scale-110"
                           >
                             <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                               <path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
@@ -373,15 +380,15 @@ export default function Profile() {
                   icon: <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
                 },
               ].map((action, i) => (
-                <div key={i} className="bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group">
-                  <div className={`w-14 h-14 bg-gradient-to-br ${action.color} rounded-2xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300`}>
+                <div key={i} className="bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all duration-100 hover:-translate-y-1 group">
+                  <div className={`w-14 h-14 bg-gradient-to-br ${action.color} rounded-2xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-100`}>
                     {action.icon}
                   </div>
                   <h3 className="text-xl font-bold text-gray-800 mb-2">{action.title}</h3>
                   <p className="text-gray-500 text-sm mb-5">{action.desc}</p>
                   <button
                     onClick={() => window.location.href = action.href}
-                    className="text-[#ff6b6b] font-semibold hover:text-[#ee5a6f] transition-colors duration-300 flex items-center gap-1 text-sm"
+                    className="text-[#ff6b6b] font-semibold hover:text-[#ee5a6f] transition-colors duration-100 flex items-center gap-1 text-sm"
                   >
                     {action.label}
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

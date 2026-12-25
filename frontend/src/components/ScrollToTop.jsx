@@ -2,23 +2,19 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 
 const ScrollToTop = () => {
-  const { pathname } = useLocation();
+  const { key, hash } = useLocation(); // key changes on every link click
 
   useEffect(() => {
-    // Smooth scroll to top with a slight delay to ensure page is rendered
-    const scrollToTop = () => {
-      window.scrollTo({
-        top: 0,
-        left: 0,
-        behavior: 'smooth'
-      });
-    };
-
-    // Use setTimeout to ensure the scroll happens after the route change
-    const timeoutId = setTimeout(scrollToTop, 0);
+    // Wait until the new page is rendered. Links such as /#app-download go to
+    // that section, everything else goes to the top.
+    const timeoutId = setTimeout(() => {
+      const section = hash && document.getElementById(hash.slice(1));
+      if (section) section.scrollIntoView({ block: 'start' });
+      else window.scrollTo(0, 0);
+    }, 0);
 
     return () => clearTimeout(timeoutId);
-  }, [pathname]);
+  }, [key, hash]);
 
   return null;
 };
