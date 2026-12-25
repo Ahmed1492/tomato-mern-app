@@ -1,6 +1,20 @@
-# 🍴 Food Delivery Frontend (React + Vite)
+# 🍴 Food Flow - Customer Frontend (React + Vite + Tailwind CSS)
 
-A modern, responsive frontend for the food delivery application built with React, Vite, and Tailwind CSS. This application provides a seamless user experience for browsing food items, managing cart, placing orders, and tracking deliveries.
+A modern, feature-rich customer-facing web application for food ordering and delivery. Built with React 19, Vite, and Tailwind CSS, this responsive frontend provides an exceptional user experience with smooth animations, real-time updates, skeleton loading states, and seamless integration with the Food Flow backend API. Perfect for restaurants, cloud kitchens, and food delivery platforms.
+
+## 📋 Project Overview
+
+**Food Flow Frontend** is the customer-facing application where users can:
+- Browse a beautiful food catalog with 32+ menu items across 8 categories
+- Search and filter food items by category, name, or description
+- Add items to cart and manage quantities
+- Save favorite dishes for quick reordering
+- Place orders with secure Stripe payment integration
+- Track order status in real-time with visual progress indicators
+- Manage user profile with avatar uploads
+- View complete order history with detailed information
+
+The application features a modern design with gradient backgrounds, smooth animations, skeleton loading states, and mobile-first responsive layouts. Built for performance with code splitting, lazy loading, and optimized bundle sizes.
 
 ## 🚀 Features
 
@@ -60,16 +74,29 @@ A modern, responsive frontend for the food delivery application built with React
 - **Modern Gradients** and shadow effects
 - **Interactive Elements** with proper feedback
 
-## 🛠️ Technologies Used
+## 🛠️ Technologies & Dependencies
 
-- **React 18** - Modern React with hooks
-- **Vite** - Fast build tool and dev server
-- **React Router DOM** - Client-side routing
-- **Tailwind CSS** - Utility-first CSS framework
-- **Axios** - HTTP client for API calls
-- **React Toastify** - Toast notifications
-- **React Loading Skeleton** - Loading states
-- **Context API** - State management
+### Core Technologies
+- **React 19.1.1** - Latest React with modern hooks and features
+- **Vite 7.1.7** - Next-generation frontend build tool (lightning fast)
+- **React Router DOM 7.9.4** - Client-side routing and navigation
+- **Tailwind CSS 4.1.14** - Utility-first CSS framework
+
+### State Management & API
+- **Context API** - Global state management (StoreContext)
+- **Axios 1.12.2** - Promise-based HTTP client for API calls
+- **localStorage** - Persistent token and cart storage
+
+### UI/UX Libraries
+- **React Toastify 11.0.5** - Beautiful toast notifications
+- **React Loading Skeleton 3.5.0** - Elegant loading placeholders
+- **Custom Animations** - CSS keyframes and transitions
+
+### Development Tools
+- **ESLint 9.36.0** - Code linting and quality
+- **PostCSS 8.5.6** - CSS transformations
+- **Autoprefixer 10.4.21** - Automatic vendor prefixes
+- **@vitejs/plugin-react 5.0.4** - React Fast Refresh support
 
 ## 📁 Project Structure
 
@@ -296,6 +323,21 @@ The React frontend has been carefully crafted to match the Next.js version exact
 ## 📄 License
 
 This project is licensed under the MIT License - see the LICENSE file for details.
+
+## 🎯 Key Features Summary
+
+✅ **Modern UI/UX** - Gradient designs, smooth animations, hover effects  
+✅ **Responsive Design** - Mobile-first approach, works on all devices  
+✅ **Authentication** - Secure JWT-based login/register with modal  
+✅ **Food Catalog** - 32+ items across 8 categories with search/filter  
+✅ **Shopping Cart** - Real-time cart management with promo codes  
+✅ **Favorites** - Save and quick-access favorite dishes  
+✅ **Order Tracking** - Visual timeline with status updates  
+✅ **Stripe Payments** - Secure checkout and payment verification  
+✅ **Skeleton Loading** - Better perceived performance  
+✅ **Profile Management** - User data and avatar uploads  
+✅ **Toast Notifications** - Real-time feedback for all actions  
+✅ **SEO Friendly** - Proper meta tags and semantic HTML
 
 ## 👨‍💻 Author
 

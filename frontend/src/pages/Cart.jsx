@@ -2,16 +2,15 @@ import { useContext, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { StoreContext } from "../context/StoreContext";
 import { toast } from "react-toastify";
+import { cleanPromo, isPromo, priceCart } from "../utils/pricing";
 
 export default function Cart() {
-  const { cartItems, removeFromCart, cartTotal, data, token, addToCart } = useContext(StoreContext);
-  const [promoCode, setPromoCode] = useState("");
-  const [discount, setDiscount] = useState(0);
+  const { cartItems, removeFromCart, cartTotal, data, token, addToCart, promoCode: appliedCode, setPromoCode: setAppliedCode } = useContext(StoreContext);
+  const [promoCode, setPromoCode] = useState(appliedCode);
   const navigate = useNavigate();
 
   const total = cartTotal();
-  const deliveryFee = total > 0 ? 2 : 0;
-  const finalTotal = total + deliveryFee - discount;
+  const { deliveryFee, discount, total: finalTotal } = priceCart(total, appliedCode);
 
   const handlePlaceOrder = () => {
     if (!token) return toast.info("Please login first to place an order");
@@ -20,13 +19,11 @@ export default function Cart() {
   };
 
   const applyPromoCode = () => {
-    if (promoCode.toLowerCase() === "save10") {
-      setDiscount(total * 0.1);
-      toast.success("Promo code applied! 10% discount");
-    } else if (promoCode.toLowerCase() === "free5") {
-      setDiscount(5);
-      toast.success("Promo code applied! $5 off");
+    if (isPromo(promoCode)) {
+      setAppliedCode(cleanPromo(promoCode));
+      toast.success("Promo code applied!");
     } else {
+      setAppliedCode("");
       toast.error("Invalid promo code");
     }
   };
@@ -92,8 +89,8 @@ export default function Cart() {
                   {cartItemsArray.map((item, index) => (
                     <div
                       key={item._id}
-                      className="flex items-center gap-6 p-6 bg-gray-50 rounded-2xl hover:bg-gray-100 transition-all duration-300 fadeIn"
-                      style={{ animationDelay: `${index * 0.1}s` }}
+                      className="flex items-center gap-6 p-6 bg-gray-50 rounded-2xl hover:bg-gray-100 transition-all duration-100 fadeIn"
+                      style={{ animationDelay: `${index * 0.02}s` }}
                     >
                       <img
                         src={item.image}
@@ -116,7 +113,7 @@ export default function Cart() {
                         <div className="flex items-center gap-3 bg-white rounded-full p-2 shadow-md">
                           <button
                             onClick={() => removeFromCart(item._id)}
-                            className="w-8 h-8 bg-red-100 hover:bg-red-200 text-red-600 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110"
+                            className="w-8 h-8 bg-red-100 hover:bg-red-200 text-red-600 rounded-full flex items-center justify-center transition-all duration-100 hover:scale-110"
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
@@ -127,7 +124,7 @@ export default function Cart() {
                           </span>
                           <button
                             onClick={() => addToCart(item._id)}
-                            className="w-8 h-8 bg-green-100 hover:bg-green-200 text-green-600 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110"
+                            className="w-8 h-8 bg-green-100 hover:bg-green-200 text-green-600 rounded-full flex items-center justify-center transition-all duration-100 hover:scale-110"
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -149,7 +146,7 @@ export default function Cart() {
 
             {/* Order Summary */}
             <div className="lg:col-span-1">
-              <div className="bg-white rounded-3xl shadow-lg p-8 sticky top-8 fadeInUp" style={{ animationDelay: '0.2s' }}>
+              <div className="bg-white rounded-3xl shadow-lg p-8 sticky top-8 fadeInUp">
                 <h2 className="text-2xl font-bold text-gray-800 mb-8">Order Summary</h2>
 
                 {/* Promo Code */}
@@ -161,11 +158,11 @@ export default function Cart() {
                       value={promoCode}
                       onChange={(e) => setPromoCode(e.target.value)}
                       placeholder="Enter code"
-                      className="flex-1 px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl outline-none focus:border-[#ff6b6b] focus:bg-white transition-all duration-300"
+                      className="flex-1 px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl outline-none focus:border-[#ff6b6b] focus:bg-white transition-all duration-100"
                     />
                     <button
                       onClick={applyPromoCode}
-                      className="px-6 py-3 bg-gray-800 hover:bg-gray-900 text-white font-semibold rounded-xl transition-all duration-300"
+                      className="px-6 py-3 bg-gray-800 hover:bg-gray-900 text-white font-semibold rounded-xl transition-all duration-100"
                     >
                       Apply
                     </button>

@@ -3,6 +3,8 @@ import { StoreContext } from "../context/StoreContext";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
+import Icon from "../components/Icon";
+import { priceCart } from "../utils/pricing";
 
 const InputField = ({ label, icon, ...props }) => (
   <div className="flex flex-col gap-1.5">
@@ -14,7 +16,7 @@ const InputField = ({ label, icon, ...props }) => (
       <input
         {...props}
         className={`w-full py-3 pr-4 bg-gray-50 border-2 border-gray-200 rounded-xl outline-none
-          focus:border-[#ff6b6b] focus:bg-white transition-all duration-300 text-gray-800
+          focus:border-[#ff6b6b] focus:bg-white transition-all duration-100 text-gray-800
           placeholder:text-gray-400 ${icon ? "pl-10" : "pl-4"}`}
       />
     </div>
@@ -24,7 +26,7 @@ const InputField = ({ label, icon, ...props }) => (
 const steps = ["Cart", "Delivery", "Payment"];
 
 const PlaceOrder = () => {
-  const { cartItems, cartTotal, token, data, url } = useContext(StoreContext);
+  const { cartItems, cartTotal, token, data, url, promoCode } = useContext(StoreContext);
   const navigate = useNavigate();
   const [placing, setPlacing] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("cod");
@@ -60,7 +62,8 @@ const PlaceOrder = () => {
         { 
           address: userInfo, 
           items: orderItems, 
-          amount: cartTotal() + 2,
+          amount: finalTotal,
+          promoCode,
           paymentMethod 
         },
         { headers: { token, "ngrok-skip-browser-warning": "true" } }
@@ -81,7 +84,7 @@ const PlaceOrder = () => {
   };
 
   const total = cartTotal();
-  const deliveryFee = total > 0 ? 2 : 0;
+  const { deliveryFee, discount, total: finalTotal } = priceCart(total, promoCode);
   const cartItemsArray = data.filter((item) => cartItems[item._id] > 0);
 
   useEffect(() => {
@@ -98,7 +101,7 @@ const PlaceOrder = () => {
           {steps.map((step, i) => (
             <div key={step} className="flex items-center">
               <div className="flex flex-col items-center gap-1.5">
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition-all duration-300 ${
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition-all duration-100 ${
                   i === 1
                     ? "bg-gradient-to-br from-[#ff6b6b] to-[#ee5a6f] text-white shadow-lg shadow-red-200"
                     : i < 1
@@ -213,7 +216,7 @@ const PlaceOrder = () => {
                     { label: "Standard Delivery", time: "30–45 min", price: "$2.00", selected: true },
                     { label: "Express Delivery", time: "15–20 min", price: "$5.00", selected: false },
                   ].map((opt) => (
-                    <div key={opt.label} className={`flex items-center gap-3 p-4 rounded-2xl border-2 cursor-pointer transition-all duration-300 ${
+                    <div key={opt.label} className={`flex items-center gap-3 p-4 rounded-2xl border-2 cursor-pointer transition-all duration-100 ${
                       opt.selected ? "border-[#ff6b6b] bg-red-50" : "border-gray-200 hover:border-gray-300"
                     }`}>
                       <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
@@ -280,6 +283,12 @@ const PlaceOrder = () => {
                     </span>
                     <span className="font-semibold text-gray-700">${deliveryFee.toFixed(2)}</span>
                   </div>
+                  {discount > 0 && (
+                    <div className="flex justify-between text-sm text-green-600">
+                      <span>Discount ({promoCode})</span>
+                      <span className="font-semibold">-${discount.toFixed(2)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-sm text-green-600">
                     <span className="flex items-center gap-1">
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -294,7 +303,7 @@ const PlaceOrder = () => {
                 <div className="bg-gradient-to-r from-[#ff6b6b]/10 to-[#ee5a6f]/10 rounded-2xl p-4 mb-6">
                   <div className="flex justify-between items-center">
                     <span className="font-bold text-gray-800">Total</span>
-                    <span className="text-2xl font-black text-[#ff6b6b]">${(total + deliveryFee).toFixed(2)}</span>
+                    <span className="text-2xl font-black text-[#ff6b6b]">${finalTotal.toFixed(2)}</span>
                   </div>
                 </div>
 
@@ -303,12 +312,12 @@ const PlaceOrder = () => {
                   <p className="text-sm font-bold text-gray-700 mb-3">Payment Method</p>
                   <div className="space-y-2">
                     {[
-                      { id: "cod", label: "Cash on Delivery", sub: "Pay when your order arrives", icon: "💵" },
-                      { id: "stripe", label: "Pay Online (Stripe)", sub: "Credit / Debit card", icon: "💳" },
+                      { id: "cod", label: "Cash on Delivery", sub: "Pay when your order arrives", icon: "cash" },
+                      { id: "stripe", label: "Pay Online (Stripe)", sub: "Credit / Debit card", icon: "card" },
                     ].map((m) => (
                       <label
                         key={m.id}
-                        className={`flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all duration-300 ${
+                        className={`flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all duration-100 ${
                           paymentMethod === m.id
                             ? "border-[#ff6b6b] bg-red-50"
                             : "border-gray-200 hover:border-gray-300"
@@ -322,7 +331,7 @@ const PlaceOrder = () => {
                           onChange={() => setPaymentMethod(m.id)}
                           className="accent-[#ff6b6b]"
                         />
-                        <span className="text-xl">{m.icon}</span>
+                        <Icon name={m.icon} className={`w-6 h-6 ${paymentMethod === m.id ? "text-brand" : "text-gray-500"}`} />
                         <div>
                           <p className="font-semibold text-gray-800 text-sm">{m.label}</p>
                           <p className="text-xs text-gray-400">{m.sub}</p>
@@ -335,12 +344,12 @@ const PlaceOrder = () => {
                 {/* Trust badges */}
                 <div className="grid grid-cols-3 gap-2 mb-6">
                   {[
-                    { icon: "🔒", label: "Secure" },
-                    { icon: "⚡", label: "Fast" },
-                    { icon: "↩️", label: "Refundable" },
+                    { icon: "lock", label: "Secure" },
+                    { icon: "bolt", label: "Fast" },
+                    { icon: "refund", label: "Refundable" },
                   ].map((b) => (
                     <div key={b.label} className="flex flex-col items-center gap-1 bg-gray-50 rounded-xl p-2">
-                      <span className="text-lg">{b.icon}</span>
+                      <Icon name={b.icon} className="w-5 h-5 text-brand" />
                       <span className="text-xs font-semibold text-gray-600">{b.label}</span>
                     </div>
                   ))}
@@ -349,7 +358,7 @@ const PlaceOrder = () => {
                 <button
                   type="submit"
                   disabled={placing}
-                  className="w-full bg-gradient-to-r from-[#ff6b6b] to-[#ee5a6f] text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed text-lg hover:shadow-lg hover:scale-[1.02] transition-all duration-300"
+                  className="w-full bg-gradient-to-r from-[#ff6b6b] to-[#ee5a6f] text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed text-lg hover:shadow-lg hover:scale-[1.02] transition-all duration-100"
                 >
                   {placing ? (
                     <>

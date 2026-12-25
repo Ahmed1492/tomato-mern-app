@@ -1,63 +1,41 @@
-import { Link, useLocation } from "react-router-dom";
+import { NavLink } from "react-router-dom";
+import Icon from "./Icon";
 
-const navItems = [
-  {
-    to: "/", label: "Add Item", id: "add-items",
-    icon: (
-      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-      </svg>
-    ),
-  },
-  {
-    to: "/list", label: "Food List", id: "list-items",
-    icon: (
-      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
-      </svg>
-    ),
-  },
-  {
-    to: "/orders", label: "Orders", id: "orders",
-    icon: (
-      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-      </svg>
-    ),
-  },
+const LINKS = [
+  { to: "/", label: "Home", icon: "home" },
+  { to: "/orders", label: "Orders", icon: "bag" },
+  { to: "/list", label: "Menu", icon: "menu" },
+  { to: "/add", label: "Add a dish", icon: "plus" },
 ];
 
-const Sidebar = () => {
-  const { pathname } = useLocation();
-
-  const isActive = (to) => {
-    if (to === "/") return pathname === "/";
-    return pathname.startsWith(to);
-  };
-
-  return (
-    <aside className="w-64 min-h-[calc(100vh-65px)] bg-white border-r border-gray-100 shadow-sm shrink-0">
-      <nav className="p-4 space-y-1 sticky top-[65px]">
-        <p className="text-xs font-bold text-gray-400 uppercase tracking-widest px-3 mb-4">Menu</p>
-        {navItems.map((item) => (
-          <Link
-            key={item.id}
-            to={item.to}
-            className={`flex items-center gap-3 px-4 py-3 rounded-2xl font-semibold text-sm transition-all duration-300 group ${
-              isActive(item.to)
-                ? "bg-gradient-to-r from-[#ff6b6b] to-[#ee5a6f] text-white shadow-lg shadow-red-200"
-                : "text-gray-600 hover:bg-gray-50 hover:text-[#ff6b6b]"
-            }`}
+const Sidebar = ({ waiting }) => (
+  <aside className="bg-white px-4 py-4 lg:w-60 lg:shrink-0 lg:px-4.5 lg:py-7">
+    <div className="lg:sticky lg:top-7">
+      <p className="px-4 pb-3 text-2xl font-bold text-brand lg:pb-6">Food Flow</p>
+      <nav aria-label="Main" className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-1">
+        {LINKS.map(({ to, label, icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end
+            className={({ isActive }) =>
+              `flex items-center gap-3 min-h-12 px-4 rounded-2xl transition-colors duration-100 ${
+                isActive ? "bg-brand-soft text-brand-dark font-semibold" : "text-[#4b5160] font-medium hover:bg-page"
+              }`
+            }
           >
-            <span className={`transition-transform duration-300 group-hover:scale-110 ${isActive(item.to) ? "text-white" : "text-gray-400 group-hover:text-[#ff6b6b]"}`}>
-              {item.icon}
-            </span>
-            {item.label}
-          </Link>
+            <Icon name={icon} />
+            {label}
+            {to === "/orders" && waiting > 0 && (
+              <span className="ml-auto min-w-6.5 rounded-full bg-brand px-2 py-0.5 text-center text-sm font-semibold text-white">
+                {waiting}<span className="sr-only"> waiting</span>
+              </span>
+            )}
+          </NavLink>
         ))}
       </nav>
-    </aside>
-  );
-};
+    </div>
+  </aside>
+);
 
 export default Sidebar;

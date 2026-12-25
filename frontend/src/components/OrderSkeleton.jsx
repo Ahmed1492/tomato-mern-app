@@ -39,37 +39,4 @@ const OrderSkeleton = () => {
   );
 };
 
-const StatsSkeleton = () => {
-  return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-      {[...Array(4)].map((_, i) => (
-        <div key={i} className="bg-gray-200 rounded-2xl p-4 animate-pulse">
-          <div className="h-8 bg-gray-300 rounded w-12 mb-2"></div>
-          <div className="h-4 bg-gray-300 rounded w-16"></div>
-        </div>
-      ))}
-    </div>
-  );
-};
-
-const TimelineSkeleton = () => {
-  return (
-    <div className="bg-white rounded-2xl shadow-lg p-6 mb-6 animate-pulse">
-      <div className="flex items-center gap-4 mb-4">
-        <div className="w-8 h-8 bg-gray-200 rounded-full"></div>
-        <div className="h-4 bg-gray-200 rounded w-32"></div>
-      </div>
-      
-      <div className="flex items-center gap-8">
-        {[...Array(4)].map((_, i) => (
-          <div key={i} className="flex items-center gap-2">
-            <div className="w-3 h-3 bg-gray-200 rounded-full"></div>
-            <div className="h-3 bg-gray-200 rounded w-20"></div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-export { OrderSkeleton, StatsSkeleton, TimelineSkeleton };
+export { OrderSkeleton };

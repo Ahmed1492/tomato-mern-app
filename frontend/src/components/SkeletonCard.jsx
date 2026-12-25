@@ -1,6 +1,6 @@
 const SkeletonCard = () => (
   <div className="bg-white rounded-3xl shadow-lg overflow-hidden">
-    <div className="skeleton w-full h-48" />
+    <div className="skeleton w-full h-[210px]" />
     <div className="p-5 space-y-3">
       <div className="flex justify-between items-center">
         <div className="skeleton h-5 w-3/4 rounded-xl" />

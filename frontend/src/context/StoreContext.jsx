@@ -23,6 +23,7 @@ export const StoreContextProvider = ({ children }) => {
   const [userData, setUserData]     = useState({});
   const [foodLoading, setFoodLoading] = useState(false);
   const [favorites, setFavorites]   = useState([]);
+  const [promoCode, setPromoCode]   = useState(""); // the applied code, shared by cart and checkout
 
   const url = URL;
 
@@ -119,7 +120,8 @@ export const StoreContextProvider = ({ children }) => {
   return (
     <StoreContext.Provider value={{
       url, cartItems, setCartItems, token, setToken,
-      data, setData, userData, fetchUserData,
+      data, setData, userData, fetchUserData, fetchCardData,
+      promoCode, setPromoCode,
       addToCart, removeFromCart, cartTotal, foodLoading,
       menu_list,
       favorites, addToFavorites, removeFromFavorites, isFavorite,

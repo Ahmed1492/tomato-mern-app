@@ -2,6 +2,8 @@ import React, { useContext, useState, useEffect } from "react";
 import { StoreContext } from "../context/StoreContext";
 import Food_Item from "./Food_Item";
 import SkeletonLoader from "./SkeletonCard";
+import Icon from "./Icon";
+import { categoryKey, categoryLabel } from "../utils/category";
 
 const FoodDisplay = ({ category }) => {
   const { data, url, foodLoading } = useContext(StoreContext);
@@ -10,7 +12,7 @@ const FoodDisplay = ({ category }) => {
 
   // Filter data by category
   const filteredData = data.filter(item => 
-    category === "All" || category === item.category
+    category === "All" || categoryKey(category) === categoryKey(item.category)
   );
 
   // Calculate pagination
@@ -27,11 +29,8 @@ const FoodDisplay = ({ category }) => {
   const handlePageChange = (page) => {
     if (page >= 1 && page <= totalPages) {
       setCurrentPage(page);
-      // Smooth scroll to top of food display
-      document.getElementById('food-display')?.scrollIntoView({ 
-        behavior: 'smooth',
-        block: 'start'
-      });
+      // Jump to the top of food display
+      document.getElementById('food-display')?.scrollIntoView({ block: 'start' });
     }
   };
 
@@ -48,30 +47,34 @@ const FoodDisplay = ({ category }) => {
       startPage = Math.max(1, endPage - maxVisiblePages + 1);
     }
 
-    // Previous button
+    const arrowClass =
+      "w-10 h-10 sm:w-11 sm:h-11 rounded-full border border-gray-200 bg-white text-gray-800 flex items-center justify-center cursor-pointer hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-100";
+
     pages.push(
       <button
         key="prev"
+        type="button"
+        aria-label="Previous page"
         onClick={() => handlePageChange(currentPage - 1)}
         disabled={currentPage === 1}
-        className="px-3 py-2 mx-1 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300"
+        className={arrowClass}
       >
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-        </svg>
+        <Icon name="chevronLeft" />
       </button>
     );
 
-    // Page numbers
     for (let i = startPage; i <= endPage; i++) {
       pages.push(
         <button
           key={i}
+          type="button"
+          aria-label={`Page ${i}`}
+          aria-current={i === currentPage ? "page" : undefined}
           onClick={() => handlePageChange(i)}
-          className={`px-4 py-2 mx-1 text-sm font-medium rounded-lg transition-all duration-300 ${
+          className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full font-semibold cursor-pointer transition-colors duration-100 ${
             i === currentPage
-              ? 'text-white bg-gradient-to-r from-[#ff6b6b] to-[#ee5a6f] shadow-lg'
-              : 'text-gray-700 bg-white border border-gray-300 hover:bg-gray-100'
+              ? "bg-brand-btn text-white"
+              : "bg-white border border-gray-200 text-gray-800 hover:bg-gray-100"
           }`}
         >
           {i}
@@ -79,17 +82,16 @@ const FoodDisplay = ({ category }) => {
       );
     }
 
-    // Next button
     pages.push(
       <button
         key="next"
+        type="button"
+        aria-label="Next page"
         onClick={() => handlePageChange(currentPage + 1)}
         disabled={currentPage === totalPages}
-        className="px-3 py-2 mx-1 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300"
+        className={arrowClass}
       >
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-        </svg>
+        <Icon name="chevronRight" />
       </button>
     );
 
@@ -98,7 +100,7 @@ const FoodDisplay = ({ category }) => {
 
   if (foodLoading) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+      <div id="food-display" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {[...Array(8)].map((_, i) => (
           <SkeletonLoader key={i} />
         ))}
@@ -108,28 +110,27 @@ const FoodDisplay = ({ category }) => {
 
   return (
     <div id="food-display" className="fadeInUp">
-      <div className="flex items-center justify-between mb-10">
-        <h2 className="text-3xl md:text-4xl font-bold text-gray-800">
+      <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3 mb-9">
+        <h2 className="text-3xl lg:text-[44px] font-bold leading-[1.15] tracking-[-0.02em] text-gray-800">
           Top dishes <span className="gradient-text">near you</span>
         </h2>
-        <div className="hidden md:flex items-center gap-2 text-sm text-gray-600">
-          <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
-          {filteredData.length} dishes available
+        <div className="flex items-center gap-3 text-base text-gray-600">
+          {filteredData.length} {filteredData.length === 1 ? "dish" : "dishes"} available
           {category !== "All" && (
-            <span className="ml-2 px-3 py-1 bg-[#ff6b6b] text-white text-xs font-medium rounded-full">
-              {category}
+            <span className="px-3 py-1 bg-brand text-white text-sm font-semibold rounded-full">
+              {categoryLabel(category)}
             </span>
           )}
         </div>
       </div>
 
       {/* Items Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 mb-12">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-10">
         {currentItems.map((item, index) => (
           <div
-            key={index}
+            key={item._id}
             className="fadeInUp"
-            style={{ animationDelay: `${index * 0.1}s` }}
+            style={{ animationDelay: `${index * 0.02}s` }}
           >
             <Food_Item item={item} url={url} />
           </div>
@@ -139,9 +140,9 @@ const FoodDisplay = ({ category }) => {
       {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex flex-col items-center gap-4 fadeInUp">
-          <div className="flex items-center justify-center">
+          <nav aria-label="Dish pages" className="flex flex-wrap items-center justify-center gap-1 sm:gap-2.5">
             {renderPagination()}
-          </div>
+          </nav>
           <div className="text-sm text-gray-600 text-center">
             Showing {startIndex + 1}-{Math.min(endIndex, filteredData.length)} of {filteredData.length} items
             {currentPage > 1 && (

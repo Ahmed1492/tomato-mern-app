@@ -12,6 +12,7 @@ import Search from "./pages/Search";
 import Profile from "./pages/Profile";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
+import NotFound from "./pages/NotFound";
 import ScrollToTop from "./components/ScrollToTop";
 import { ToastContainer } from "react-toastify";
 
@@ -30,18 +31,11 @@ const App = () => {
         <Route path="/cart" element={<Cart />} />
         <Route path="/order" element={<PlaceOrder />} />
         <Route path="/verify" element={<Verify />} />
-        <Route path="/my-orders" element={<MyOrders />} />
+        <Route path="/my-orders" element={<MyOrders setIsLogin={setIsLogin} />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/about" element={<About />} />
         <Route path="/contact" element={<Contact />} />
-        <Route
-          path="*"
-          element={
-            <div className=" text-3xl py-3  min-h-[41vh] px-[7%]  ">
-              <h2 className="mt-[3rem] ">404 Not Found Page</h2>
-            </div>
-          }
-        />
+        <Route path="*" element={<NotFound />} />
       </Routes>
       {/* <Footer /> */}
     </div>

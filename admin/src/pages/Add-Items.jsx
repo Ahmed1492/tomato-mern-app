@@ -1,146 +1,105 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
+import Icon from "../components/Icon";
 
-const CATEGORIES = ["Salad","Rolls","Deserts","Sandwich","Cake","Pure-Veg","Pasta","Noodles","Burger"];
+const CATEGORIES = ["Salad", "Rolls", "Deserts", "Sandwich", "Cake", "Pure-Veg", "Pasta", "Noodles", "Burger"];
+const LABELS = { Deserts: "Desserts", "Pure-Veg": "Pure Veg" }; // the saved values keep their old spelling
+const EMPTY = { name: "", description: "", category: "Salad", price: "" };
 
 const AddItems = ({ url }) => {
+  const [data, setData] = useState(EMPTY);
   const [image, setImage] = useState(null);
+  const [preview, setPreview] = useState("");
   const [loading, setLoading] = useState(false);
-  const [data, setData] = useState({ name: "", description: "", category: "Salad", price: "" });
 
-  const collect = (e) => setData(p => ({ ...p, [e.target.name]: e.target.value }));
+  useEffect(() => {
+    if (!image) { setPreview(""); return; }
+    const link = URL.createObjectURL(image);
+    setPreview(link);
+    return () => URL.revokeObjectURL(link);
+  }, [image]);
+
+  const collect = ({ target: { name, value } }) => setData((prev) => ({ ...prev, [name]: value }));
+
+  const pickImage = (e) => {
+    if (e.target.files[0]) setImage(e.target.files[0]);
+    e.target.value = ""; // lets the same file be picked again
+  };
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!image) return toast.error("Please upload an image");
+    if (!image) return toast.error("Add a photo first");
     setLoading(true);
     try {
-      const fd = new FormData();
-      Object.entries(data).forEach(([k, v]) => fd.append(k, k === "price" ? Number(v) : v));
-      fd.append("image", image);
-      const res = await axios.post(`${url}/api/food/add`, fd);
-      if (res.data.succeeded) {
-        toast.success("Food item added successfully!");
-        setData({ name: "", description: "", category: "Salad", price: "" });
-        setImage(null);
-      } else {
-        toast.error(res.data.message || "Something went wrong");
-      }
+      const form = new FormData();
+      Object.entries(data).forEach(([key, value]) => form.append(key, value));
+      form.append("image", image);
+      const res = await axios.post(`${url}/api/food/add`, form);
+      if (!res.data.succeeded) throw new Error(res.data.message);
+      toast.success(`${data.name} is on the menu`);
+      setData(EMPTY);
+      setImage(null);
     } catch (err) {
-      toast.error(err.message);
+      toast.error(err.response?.data?.message || err.message || "Could not add the dish");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex-1 p-8 bg-gray-50 min-h-screen">
-      <div className="max-w-2xl mx-auto">
-        {/* Header */}
-        <div className="mb-8 fadeInUp">
-          <h1 className="text-3xl font-black text-gray-800 mb-1">Add New Item</h1>
-          <p className="text-gray-500">Fill in the details to add a new food item to the menu</p>
+    <form onSubmit={submit} className="flex flex-col gap-5.5">
+      <h1 className="page-title">Add a dish</h1>
+
+      <div className="card grid gap-8 p-5 sm:p-7 xl:grid-cols-2 xl:gap-10">
+        <div>
+          <label htmlFor="dish-photo" className="mb-2 block font-medium">Photo</label>
+          <label
+            htmlFor="dish-photo"
+            className={`flex aspect-[9/7] w-full items-center justify-center overflow-hidden rounded-[24px] focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-brand ${
+              preview ? "" : "border-2 border-dashed border-[#e39a9a] bg-[#fff7f7] hover:bg-brand-soft"
+            }`}
+          >
+            {preview ? (
+              <img src={preview} alt="The photo you chose" className="h-full w-full object-cover" />
+            ) : (
+              <span className="flex flex-col items-center gap-3 text-lg font-semibold text-brand-dark"><Icon name="photo" className="w-10 h-10" />Choose a photo</span>
+            )}
+            <input id="dish-photo" type="file" accept="image/*" onChange={pickImage} className="sr-only" />
+          </label>
+          {preview && (
+            <div className="mt-3 flex flex-wrap gap-3">
+              <label htmlFor="dish-photo" className="btn-soft">Change photo</label>
+              <button type="button" className="btn-soft" onClick={() => setImage(null)}>Remove photo</button>
+            </div>
+          )}
         </div>
 
-        <form onSubmit={submit} className="space-y-6 fadeInUp">
-          {/* Image Upload */}
-          <div className="card p-6">
-            <label className="block text-sm font-bold text-gray-700 mb-4">Product Image</label>
-            <label className="cursor-pointer block">
-              <input type="file" accept="image/*" onChange={e => setImage(e.target.files[0])} className="hidden" />
-              <div className={`border-2 border-dashed rounded-2xl flex flex-col items-center justify-center transition-all duration-300 overflow-hidden ${
-                image ? "border-[#ff6b6b] bg-red-50" : "border-gray-300 hover:border-[#ff6b6b] hover:bg-red-50 h-48"
-              }`}>
-                {image ? (
-                  <img src={URL.createObjectURL(image)} alt="preview" className="w-full max-h-64 object-cover rounded-2xl" />
-                ) : (
-                  <div className="text-center py-12">
-                    <div className="w-16 h-16 mx-auto mb-4 bg-gray-100 rounded-2xl flex items-center justify-center">
-                      <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                      </svg>
-                    </div>
-                    <p className="text-gray-500 font-medium">Click to upload image</p>
-                    <p className="text-gray-400 text-sm mt-1">PNG, JPG up to 10MB</p>
-                  </div>
-                )}
-              </div>
-            </label>
-            {image && (
-              <button type="button" onClick={() => setImage(null)} className="mt-3 text-sm text-red-500 hover:text-red-700 font-medium">
-                Remove image
-              </button>
-            )}
+        <div className="flex flex-col gap-6">
+          <div>
+            <label htmlFor="dish-name" className="mb-2 block font-medium">Name</label>
+            <input id="dish-name" required name="name" value={data.name} onChange={collect} placeholder="Greek Salad" className="field" />
           </div>
-
-          {/* Details */}
-          <div className="card p-6 space-y-5">
-            <h2 className="font-bold text-gray-800 text-lg">Product Details</h2>
-
+          <div>
+            <label htmlFor="dish-description" className="mb-2 block font-medium">Description</label>
+            <textarea id="dish-description" required name="description" rows={5} value={data.description} onChange={collect} placeholder="What is in it, and how it tastes" className="field" />
+          </div>
+          <div className="grid gap-6 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-semibold text-gray-600 mb-2">Product Name</label>
-              <input
-                required name="name" value={data.name} onChange={collect}
-                placeholder="e.g. Margherita Pizza"
-                className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl outline-none focus:border-[#ff6b6b] focus:bg-white transition-all duration-300"
-              />
+              <label htmlFor="dish-category" className="mb-2 block font-medium">Category</label>
+              <select id="dish-category" name="category" value={data.category} onChange={collect} className="field">
+                {CATEGORIES.map((c) => <option key={c} value={c}>{LABELS[c] || c}</option>)}
+              </select>
             </div>
-
             <div>
-              <label className="block text-sm font-semibold text-gray-600 mb-2">Description</label>
-              <textarea
-                required name="description" value={data.description} onChange={collect}
-                rows={4} placeholder="Describe the dish..."
-                className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl outline-none focus:border-[#ff6b6b] focus:bg-white transition-all duration-300 resize-none"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-semibold text-gray-600 mb-2">Category</label>
-                <select
-                  name="category" value={data.category} onChange={collect}
-                  className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl outline-none focus:border-[#ff6b6b] focus:bg-white transition-all duration-300"
-                >
-                  {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-600 mb-2">Price ($)</label>
-                <input
-                  required type="number" name="price" value={data.price} onChange={collect}
-                  placeholder="0.00" min="0" step="0.01"
-                  className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl outline-none focus:border-[#ff6b6b] focus:bg-white transition-all duration-300"
-                />
-              </div>
+              <label htmlFor="dish-price" className="mb-2 block font-medium">Price in dollars</label>
+              <input id="dish-price" required type="number" name="price" min="0" step="0.01" value={data.price} onChange={collect} placeholder="12.00" className="field" />
             </div>
           </div>
-
-          <button
-            type="submit" disabled={loading}
-            className="btn-primary w-full text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed text-lg"
-          >
-            {loading ? (
-              <>
-                <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
-                </svg>
-                Adding...
-              </>
-            ) : (
-              <>
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4"/>
-                </svg>
-                Add Food Item
-              </>
-            )}
-          </button>
-        </form>
+          <button type="submit" disabled={loading} className="btn min-h-14 text-base">{loading ? "Adding" : "Add to menu"}</button>
+        </div>
       </div>
-    </div>
+    </form>
   );
 };
 
