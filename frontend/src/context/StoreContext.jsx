@@ -14,7 +14,7 @@ export const menu_list = [
   { menu_name: "Noodles",  menu_image: "/menu_8.png" },
 ];
 
-const URL = "http://localhost:4000";
+const URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:4000";
 
 export const StoreContextProvider = ({ children }) => {
   const [cartItems, setCartItems]   = useState({});

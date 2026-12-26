@@ -67,6 +67,7 @@ A full-stack food ordering app built with the MERN stack. Customers browse the m
 ## Backend
 
 - REST API with Express and MongoDB
+- Admin routes need a secret key that only the admin panel sends
 - Passwords are hashed with bcrypt, and customer routes need a JWT
 - Order totals are worked out on the server from the prices in the database, never from the browser
 - Card orders are marked as paid only after Stripe confirms the payment
@@ -74,7 +75,7 @@ A full-stack food ordering app built with the MERN stack. Customers browse the m
 
 ### API routes
 
-"Sign-in" means the request needs a `token` header.
+"Yes" means the request needs the customer's `token` header. "Admin key" means it needs the `admin-key` header.
 
 | Method | Route | What it does | Sign-in |
 | --- | --- | --- | --- |
@@ -84,8 +85,8 @@ A full-stack food ordering app built with the MERN stack. Customers browse the m
 | POST | `/api/auth/add-image` | Add or change the profile photo | Yes |
 | DELETE | `/api/auth/remove-image` | Remove the profile photo | Yes |
 | GET | `/api/food/get` | List all dishes | |
-| POST | `/api/food/add` | Add a dish (admin) | |
-| DELETE | `/api/food/remove` | Delete a dish (admin) | |
+| POST | `/api/food/add` | Add a dish | Admin key |
+| DELETE | `/api/food/remove` | Delete a dish | Admin key |
 | GET | `/api/cart/get` | Get the basket | Yes |
 | POST | `/api/cart/add` | Add one of a dish | Yes |
 | PUT | `/api/cart/remove` | Remove one of a dish | Yes |
@@ -96,8 +97,8 @@ A full-stack food ordering app built with the MERN stack. Customers browse the m
 | POST | `/api/order/verify` | Check the payment of an order | Yes |
 | GET | `/api/order/user-orders` | List the customer's orders | Yes |
 | GET | `/api/order/history` | Order history with totals | Yes |
-| GET | `/api/order/orders` | List all orders (admin) | |
-| PUT | `/api/order/update-status` | Change an order's status (admin) | |
+| GET | `/api/order/orders` | List all orders | Admin key |
+| PUT | `/api/order/update-status` | Change an order's status | Admin key |
 
 ## Technologies
 
@@ -129,13 +130,20 @@ You need Node.js 20.19 or newer, a MongoDB database, and Cloudinary and Stripe a
    CLOUDINARY_API_SECRET=your_api_secret
    STRIPE_SECRET_KEY=your_stripe_test_key
    FRONTEND_URL=http://localhost:5173
+   ADMIN_KEY=another_long_random_text
    ```
 
    Leave the database name out of `MONGODB_URL`. The app adds `/food-flow` to the end.
 
-3. Install the packages. Run `npm install` once inside each of the three folders.
+3. Create `admin/.env` with the same key:
 
-4. Start each part in its own terminal:
+   ```env
+   VITE_ADMIN_KEY=another_long_random_text
+   ```
+
+4. Install the packages. Run `npm install` once inside each of the three folders.
+
+5. Start each part in its own terminal:
 
    | Part | Folder | Command | Address |
    | --- | --- | --- | --- |
@@ -143,13 +151,13 @@ You need Node.js 20.19 or newer, a MongoDB database, and Cloudinary and Stripe a
    | Website | `frontend` | `npm run dev` | http://localhost:5173 |
    | Admin | `admin` | `npm run dev` | http://localhost:3000 |
 
-The website and admin expect the backend at `http://localhost:4000`. To change it, edit `frontend/src/context/StoreContext.jsx` and `admin/src/App.jsx`.
+On your computer, the website and admin call the backend at `http://localhost:4000`. The live website uses the address in `frontend/.env.production`. To change the local one, set `VITE_BACKEND_URL` in `frontend/.env` for the website, or edit `admin/src/App.jsx` for the admin.
 
 To try card payment, use a Stripe test key and the card `4242 4242 4242 4242` with any future date and any CVC.
 
 ## Not finished yet
 
-- The admin panel has no sign-in, so run it on your own computer only
+- The admin panel has no sign-in and its build contains the admin key, so run it on your own computer only and never put it online
 - The Contact form does not send messages yet
 - Name changes on the Profile page are not saved yet
 - Express delivery is shown at checkout but cannot be chosen yet

@@ -10,18 +10,6 @@ const createToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET_KEY);
 };
 
-// get all users 
-export const getAllUsers = async (req, res, next) => {
-  try {
-    let users = await User.find({});
-    return res.json({ success: true, users });
-  } catch (error) {
-    console.log(error);
-  }
-};
-
-
-
 // register
 export const register = async (req, res, next) => {
   try {
