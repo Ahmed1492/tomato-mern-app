@@ -16,7 +16,7 @@ const ExploreMenu = ({ category, setCategory }) => {
       </div>
 
       {/* Negative margins leave room for the card shadows inside the scroll area */}
-      <div className="flex xl:grid xl:grid-cols-8 gap-4 overflow-x-auto hide-scrollbar -mx-4 px-4 -my-6 py-6">
+      <div className="flex xl:grid xl:grid-cols-9 gap-3 overflow-x-auto hide-scrollbar -mx-4 px-4 -my-6 py-6">
         {menu_list.map((item) => {
           const name = item.menu_name.trim();
           const isActive = category === name;
