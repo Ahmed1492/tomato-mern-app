@@ -12,6 +12,7 @@ export const menu_list = [
   { menu_name: "Pure-Veg", menu_image: "/menu_6.png" },
   { menu_name: "Pasta",    menu_image: "/menu_7.png" },
   { menu_name: "Noodles",  menu_image: "/menu_8.png" },
+  { menu_name: "Burger",   menu_image: "/menu_9.jpg" },
 ];
 
 const URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:4000";

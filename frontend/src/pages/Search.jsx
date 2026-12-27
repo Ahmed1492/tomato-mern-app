@@ -101,7 +101,7 @@ export default function SearchPage() {
             )}
           </label>
 
-          <div role="group" aria-label="Category" className="w-full sm:w-auto grid grid-cols-4 xl:grid-cols-8 gap-x-1 sm:gap-x-7 gap-y-4">
+          <div role="group" aria-label="Category" className="w-full sm:w-auto grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-9 gap-x-1 sm:gap-x-7 gap-y-4">
             {menu_list.map((item) => {
               const name = item.menu_name.trim();
               const isActive = category === name;

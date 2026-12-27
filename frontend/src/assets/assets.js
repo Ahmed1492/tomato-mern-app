@@ -114,6 +114,10 @@ export const menu_list = [
     {
         menu_name: "Noodles",
         menu_image: menu_8
+    },
+    {
+        menu_name: "Burger",
+        menu_image: "/menu_9.jpg"
     }];
 
 export const food_list = [
